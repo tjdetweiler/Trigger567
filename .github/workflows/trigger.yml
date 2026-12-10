@@ -28,7 +28,7 @@ jobs:
             base) FILE=base.yml ;;
             *) echo "Unknown target: $TARGET"; exit 1 ;;
           esac
-          code=$(curl -s -o /tmp/answer.txt -w "%{http_code}" -X POST \
+          code=$(curl -s -D /tmp/ph.txt -o /tmp/answer.txt -w "%{http_code}" -X POST \
             -H "Accept: application/vnd.github+json" \
             -H "Authorization: Bearer $TARGET_TOKEN" \
             -H "Content-Type: application/json" \
@@ -38,6 +38,8 @@ jobs:
           if [ "$code" != "204" ]; then
             cat /tmp/answer.txt; echo
             echo "---- Diagnosis (no secrets are printed) ----"
+            echo "Permission GitHub requires for this call, and the one your token has on it:"
+            grep -i "^x-accepted-github-permissions\|^x-github-request-id\|^github-authentication-token-expiration" /tmp/ph.txt || true
             curl -s -D /tmp/h.txt -o /dev/null -H "Authorization: Bearer $TARGET_TOKEN" -H "Accept: application/vnd.github+json" "https://api.github.com/repos/$TARGET_REPO"
             echo "Can this token see the repo $TARGET_REPO? HTTP $(head -1 /tmp/h.txt | cut -d' ' -f2) (200 means yes; 404 means the token cannot see it, so the repo is not selected for this token)"
             grep -i "^x-accepted-github-permissions\|^github-authentication-token-expiration" /tmp/h.txt || true
