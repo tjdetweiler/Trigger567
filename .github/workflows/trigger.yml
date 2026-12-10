@@ -35,4 +35,14 @@ jobs:
             "https://api.github.com/repos/$TARGET_REPO/actions/workflows/$FILE/dispatches" \
             -d '{"ref":"main","inputs":{"source":"external"}}')
           echo "GitHub answered $code for $FILE"
-          if [ "$code" != "204" ]; then cat /tmp/answer.txt; exit 1; fi
+          if [ "$code" != "204" ]; then
+            cat /tmp/answer.txt; echo
+            echo "---- Diagnosis (no secrets are printed) ----"
+            curl -s -D /tmp/h.txt -o /dev/null -H "Authorization: Bearer $TARGET_TOKEN" -H "Accept: application/vnd.github+json" "https://api.github.com/repos/$TARGET_REPO"
+            echo "Can this token see the repo $TARGET_REPO? HTTP $(head -1 /tmp/h.txt | cut -d' ' -f2) (200 means yes; 404 means the token cannot see it, so the repo is not selected for this token)"
+            grep -i "^x-accepted-github-permissions\|^github-authentication-token-expiration" /tmp/h.txt || true
+            curl -s -H "Authorization: Bearer $TARGET_TOKEN" -H "Accept: application/vnd.github+json" https://api.github.com/user | grep '"login"' || echo "Could not read the token owner"
+            echo "Token length: ${#TARGET_TOKEN} (a fine-grained token starts with github_pat_ and is about 93 characters)"
+            echo "Token starts with: ${TARGET_TOKEN:0:11}"
+            exit 1
+          fi
