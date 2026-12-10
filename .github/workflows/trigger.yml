@@ -1,1 +1,38 @@
-
+name: trigger
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: "What to start in the main repo: monitor, scan, momentum or base"
+        required: true
+        default: "monitor"
+permissions: {}
+concurrency:
+  group: trigger-${{ inputs.target }}
+  cancel-in-progress: false
+jobs:
+  go:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Start the workflow in the main repo
+        env:
+          TARGET_REPO: ${{ secrets.TARGET_REPO }}
+          TARGET_TOKEN: ${{ secrets.TARGET_TOKEN }}
+          TARGET: ${{ inputs.target }}
+        run: |
+          case "$TARGET" in
+            monitor) FILE=monitor.yml ;;
+            scan) FILE=scan.yml ;;
+            momentum) FILE=momentum.yml ;;
+            base) FILE=base.yml ;;
+            *) echo "Unknown target: $TARGET"; exit 1 ;;
+          esac
+          code=$(curl -s -o /tmp/answer.txt -w "%{http_code}" -X POST \
+            -H "Accept: application/vnd.github+json" \
+            -H "Authorization: Bearer $TARGET_TOKEN" \
+            -H "Content-Type: application/json" \
+            "https://api.github.com/repos/$TARGET_REPO/actions/workflows/$FILE/dispatches" \
+            -d '{"ref":"main","inputs":{"source":"external"}}')
+          echo "GitHub answered $code for $FILE"
+          if [ "$code" != "204" ]; then cat /tmp/answer.txt; exit 1; fi
